@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InvestMatch: the daily practice app for investing</title>
+<meta name="description" content="Investing is loud. Learning it shouldn't be. Find your investor type, swipe real companies and learn with quick games, all with practice money.">
+<meta property="og:title" content="InvestMatch: the daily practice app for investing">
+<meta property="og:description" content="Find your investor type, swipe real companies and learn with quick games, all with practice money.">
+<meta property="og:image" content="img/og.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.png"><link rel="apple-touch-icon" href="img/apple-touch-icon.png"><meta name="theme-color" content="#071040">
+<style>
+@font-face{font-family:"Space Grotesk";font-weight:500;src:url(fonts/space-grotesk-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:700;src:url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2")}
+:root{--bg:#0A0420;--ink:#F5F3FF;--mute:rgba(245,243,255,.72);--cyan:#2FF3FF;--yellow:#FFE14D;--pink:#FF3EA5;--lime:#7CFF4F;--panel:rgba(16,8,44,.92)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0A0420}}
+:root[data-theme="dark"]{--bg:#0A0420}
+*{box-sizing:border-box}
+html{overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Space Grotesk",Inter,sans-serif}
+#track{position:relative}
+#stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden}
+#bg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+#world{position:absolute;top:0;left:0;height:100%;will-change:transform}
+.zone{position:absolute;top:0;height:100%}
+.panel{position:absolute;left:34%;width:58%;top:13%;max-height:64%}
+.px{font-family:"Press Start 2P",monospace;font-weight:400;line-height:1.45}
+h1.px{font-size:clamp(20px,3.3vw,44px);margin:0}
+h2.px{font-size:clamp(16px,2.4vw,30px);margin:0 0 18px}
+.y{color:var(--yellow);text-shadow:3px 3px 0 var(--pink)}
+.lead{font-size:clamp(16px,1.6vw,21px);color:var(--mute);margin:22px 0 26px}
+.btn{display:inline-flex;align-items:center;gap:8px;font:700 17px "Space Grotesk",sans-serif;color:#140A2E;background:var(--yellow);border:0;border-radius:8px;padding:15px 20px;box-shadow:0 6px 0 #B98E00;cursor:pointer;text-decoration:none}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #B98E00}
+.btn.ghost{background:transparent;color:var(--cyan);border:3px solid var(--cyan);box-shadow:none;padding:12px 18px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.tiny{font-size:13px;color:var(--mute);margin-top:14px}
+.card{background:var(--panel);border:2px solid rgba(47,243,255,.35);border-radius:8px;box-shadow:5px 5px 0 rgba(255,62,165,.3);padding:16px}
+.label{font-weight:700;font-size:12px;letter-spacing:.16em;color:var(--cyan);text-transform:uppercase;margin-bottom:10px}
+/* stepped entrances: each child blinks in on its own frame */
+.zone .in{visibility:hidden}
+.zone.on .in{visibility:visible;animation:blinkin .25s steps(1,end) both;animation-delay:calc(var(--i,0) * 83ms)}
+@keyframes blinkin{0%{visibility:hidden}33%{visibility:visible}66%{visibility:hidden}100%{visibility:visible}}
+.build{clip-path:inset(100% 0 0 0)}
+.zone.on .build{animation:build .66s steps(8,end) forwards}
+@keyframes build{to{clip-path:inset(0 0 0 0)}}
+.zone:first-child .panel{background:rgba(10,4,32,.82);box-shadow:0 0 50px 34px rgba(10,4,32,.82)}
+.center img{width:96px;height:96px;image-rendering:pixelated}
+/* quiz */
+.bar{display:flex;gap:6px;max-width:300px;margin-bottom:14px}.bar i{flex:1;height:8px;background:rgba(255,255,255,.15)}.bar i.on{background:repeating-linear-gradient(90deg,var(--lime) 0 10px,transparent 10px 12px)}
+.q{font-size:clamp(13px,1.6vw,19px);margin:0 0 16px}
+.opts{display:grid;gap:10px;max-width:520px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;font:700 16px "Space Grotesk",sans-serif;color:var(--ink);background:var(--panel);border:2px solid rgba(47,243,255,.35);border-radius:8px;padding:12px 14px;cursor:pointer;box-shadow:4px 4px 0 rgba(255,62,165,.3)}
+.opt span{display:grid;place-items:center;width:26px;height:26px;border-radius:5px;background:rgba(255,255,255,.1);font-size:12px;flex:none}
+.opt:hover{border-color:var(--yellow)}.opt.hit{background:var(--yellow);color:#140A2E}
+/* phones */
+.phones{display:flex;gap:3%;align-items:flex-start}
+.ph{flex:1;max-width:200px;text-align:center}
+.ph .scr{aspect-ratio:9/19.5;border-radius:22px;overflow:hidden;border:5px solid #2A1A5E;box-shadow:0 0 0 2px rgba(47,243,255,.25),0 0 30px rgba(47,243,255,.2);background:#0A1430;max-height:44vh;margin:0 auto}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.ph b{display:block;margin-top:8px;color:var(--cyan);font-size:clamp(15px,1.2vw,19px)}.ph small{color:var(--mute);font-size:13px}
+.ph .cap{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px}.ph .cap b{margin:0}
+.n{display:inline-grid;place-items:center;width:26px;height:26px;border:3px solid var(--yellow);border-radius:5px;color:var(--yellow);font-weight:700;font-size:13px;margin-top:10px}
+/* stats */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:640px}
+.stats b{display:block;font:700 clamp(24px,3vw,40px) "Space Grotesk",sans-serif;color:var(--yellow)}
+.stats span{font-size:14px;color:var(--mute)}
+/* scores */
+.hs{max-width:460px}
+.hs div{display:grid;grid-template-columns:56px 1fr auto;gap:12px;padding:7px 0;font-weight:700;font-variant-numeric:tabular-nums;border-bottom:1px dashed rgba(255,255,255,.14)}
+.hs .you{color:var(--cyan);animation:hsb 1s steps(1,end) infinite}
+@keyframes hsb{50%{color:var(--yellow)}}
+.email{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:22px}
+.email input{font:500 16px "Space Grotesk",sans-serif;padding:14px 16px;border-radius:8px;border:3px solid rgba(245,243,255,.3);background:rgba(255,255,255,.06);color:var(--ink);min-width:240px}
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:18px;padding:12px 20px;background:linear-gradient(180deg,rgba(10,4,32,.95),rgba(10,4,32,.6));border-bottom:2px solid rgba(47,243,255,.25);font-weight:700;font-size:14px}
+#hud .brand{display:flex;align-items:center;gap:8px;font-size:18px;margin-right:auto}
+#hud .brand img{width:28px;height:28px;border-radius:7px}
+#hud .brand span{color:var(--cyan)}
+.hk{color:var(--mute);font-size:11px;letter-spacing:.14em;margin-right:6px}
+#lv,#xp{font-family:"Press Start 2P",monospace;font-weight:400;font-size:12px;color:var(--yellow)}
+#xp{color:var(--lime)}
+#lvname{color:var(--cyan);font-size:12px;letter-spacing:.1em}
+#snd{font:700 12px "Space Grotesk",sans-serif;color:var(--ink);background:transparent;border:2px solid rgba(245,243,255,.35);border-radius:6px;padding:5px 9px;cursor:pointer}
+#join{font:700 14px "Space Grotesk",sans-serif;color:#140A2E;background:var(--cyan);border:0;border-radius:6px;padding:8px 12px;box-shadow:0 3px 0 #109AA3;cursor:pointer}
+#banner{position:absolute;left:50%;bottom:5%;z-index:6;font:700 15px "Space Grotesk",sans-serif;letter-spacing:.04em;color:#fff;background:rgba(14,18,60,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:11px 22px;white-space:nowrap;box-shadow:0 10px 40px rgba(0,0,0,.35),0 0 30px rgba(127,231,255,.15);opacity:0;transform:translate(-50%,10px);transition:opacity .45s ease,transform .45s ease;pointer-events:none}
+#banner.show{opacity:1;transform:translate(-50%,0)}
+#banner b{color:#7FE7FF;font-weight:700;margin-right:6px}
+#hint{position:absolute;right:24px;bottom:22px;z-index:6;font:700 13px "Space Grotesk",sans-serif;color:rgba(245,243,255,.8);padding:8px 14px;border-radius:999px;background:rgba(14,18,60,.45);backdrop-filter:blur(10px);animation:hb 2.4s ease-in-out infinite}
+@keyframes hb{50%{opacity:.45}}
+#plus{position:absolute;z-index:7;font-family:"Press Start 2P",monospace;font-size:12px;color:var(--lime);text-shadow:2px 2px 0 #140A2E;display:none}
+#clear{position:absolute;inset:0;z-index:15;display:none;flex-direction:column}
+#clear i{flex:1}
+#clear div{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-family:"Press Start 2P",monospace;font-size:clamp(18px,3vw,32px);line-height:1.8;color:var(--yellow);text-shadow:3px 3px 0 var(--pink)}
+#clear small{font-size:13px;color:var(--lime);text-shadow:none}
+.note{position:absolute;left:20px;bottom:16px;z-index:6;font-size:12px;color:var(--mute)}
+/* phones */
+@media (max-width:760px){
+  .panel{left:6%;width:88%;top:72px;max-height:58%}
+  .lead{margin:14px 0 18px}
+  .ph .scr{max-height:30vh;border-width:3px;border-radius:14px}
+  .ph b{font-size:13px}.ph small{display:none}
+  .stats{gap:8px}.card{padding:12px}
+  #hud{gap:10px;padding:10px 12px}#hud .brand{font-size:0}#hud .brand img{width:26px;height:26px}
+  #lvname,.hk.opt-m{display:none}
+  #banner{bottom:3%;font-size:14px;padding:9px 18px}
+  .note{display:none}
+  #hint{right:12px;bottom:11%;font-size:12px}
+}
+/* v2 layout: every level fills the space above the path */
+.scene{position:absolute;left:0;right:0;top:72px;bottom:var(--floor,26%);display:flex;align-items:center;justify-content:center;padding:0 4vw}
+.scene.two>*{min-width:0}
+.scene.two{display:grid;grid-template-columns:1.2fr 1fr;gap:5vw;align-items:center;max-width:1720px;margin:0 auto}
+.scene.center{text-align:center}
+.scene.center>div{max-width:1720px}
+h1.px{font-size:clamp(22px,2.7vw,46px)}
+h2.px{font-size:clamp(18px,2.2vw,32px)}
+h2.px.xl{font-size:clamp(20px,2.4vw,40px)}
+.lead{font-size:clamp(17px,1.5vw,22px)}
+.btn{font-size:clamp(16px,1.2vw,19px);padding:16px 22px}
+.crt{position:relative;border:4px solid #2A1A5E;border-radius:14px;background:#06021A;box-shadow:0 0 0 2px rgba(47,243,255,.25),0 0 60px rgba(255,62,165,.18),10px 10px 0 rgba(255,62,165,.25);overflow:hidden}
+.crt:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px)}
+.crt-bar{display:flex;align-items:center;gap:6px;padding:8px 12px;background:#1A0E40;border-bottom:3px solid #2A1A5E}
+.crt-bar span{width:10px;height:10px;background:var(--pink)}.crt-bar span:nth-child(2){background:var(--yellow)}.crt-bar span:nth-child(3){background:var(--lime)}
+.crt-bar b{margin-left:8px;font-family:"Press Start 2P",monospace;font-weight:400;font-size:10px;color:var(--mute)}
+.crt canvas{display:block;width:100%;aspect-ratio:200/130;image-rendering:pixelated}
+.big-ico{width:clamp(96px,11vw,168px);height:auto;image-rendering:pixelated;border-radius:24px;box-shadow:0 0 60px rgba(47,243,255,.35)}
+.big-ico.sm{width:clamp(72px,6vw,96px)}
+.scene.center h2{margin-top:26px}
+.q{font-size:clamp(14px,1.5vw,22px)}
+.opts{max-width:none}
+.opt{font-size:clamp(15px,1.2vw,18px);padding:14px 16px}
+.select{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.tc{text-align:center;padding:22px 10px;border:3px solid rgba(47,243,255,.25);border-radius:10px;background:rgba(16,8,44,.7)}
+.tc canvas{width:72%;max-width:150px;aspect-ratio:1;image-rendering:pixelated;display:block;margin:0 auto 14px}
+.tc b{display:block;font-size:18px}.tc small{color:var(--mute)}
+.tc.sel{border-color:var(--yellow);box-shadow:6px 6px 0 var(--pink);background:rgba(50,24,100,.8)}
+.tc.sel b{color:var(--yellow)}
+.phones{display:flex;gap:clamp(24px,8vw,180px);justify-content:center;margin-top:12px}
+.ph{flex:none;width:auto;max-width:none}
+.ph .scr{max-height:none}
+.scene .phones .ph .scr{height:clamp(240px,46vh,600px);width:auto;aspect-ratio:9/19.5}
+.stats{max-width:none;gap:14px}
+.stats .card{padding:20px}
+.stats b{font-size:clamp(28px,3vw,48px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chips span{padding:8px 12px;border:2px solid rgba(47,243,255,.3);border-radius:6px;font-weight:700;font-size:14px;color:var(--cyan)}
+.hs{max-width:520px;margin-top:6px}
+.pair{display:flex;gap:28px;justify-content:center}
+.pair .ph{width:auto}
+.pair .scr{height:clamp(300px,56vh,620px);aspect-ratio:9/19.5}
+.tilt-l{transform:rotate(-4deg) translateY(16px)}.tilt-r{transform:rotate(3deg) translateY(-16px)}
+.badges{display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.badges span{padding:10px 14px;border:2px solid rgba(245,243,255,.3);border-radius:8px;font-size:14px;color:var(--mute)}
+@media (max-width:760px){
+  .scene{top:64px;padding:0 6vw;align-items:flex-start}
+  .scene.two{grid-template-columns:1fr;gap:16px;align-content:start}
+  .hide-m{display:none!important}
+  .crt{order:-1}.crt canvas{aspect-ratio:200/48}.crt-bar{padding:5px 10px}.scene .row{gap:8px}.scene .btn{padding:13px 16px}
+  .scene .phones .ph .scr{height:30vh}
+  .phones{gap:10px}.ph{width:28vw}
+  .stats .card{padding:12px}
+  .scene.center>div{margin-top:16px}
+}
+
+
+/* Level 4 on desktop: phone with its text beside it, three across the full width */
+.scene .phones{width:100%;justify-content:space-between;gap:3vw;margin-top:28px}
+.scene .phones .ph{display:flex;align-items:center;gap:clamp(16px,1.6vw,32px);text-align:left;flex:1;min-width:0}
+.scene .phones .ph .scr{height:clamp(240px,43vh,580px);flex:none}
+.ph .txt{min-width:0}
+.ph .txt .cap{justify-content:flex-start;margin:0 0 8px}
+.ph .txt b{font-size:clamp(16px,1.4vw,24px)}
+.ph .txt small{display:block;font-size:clamp(14px,1vw,16px);color:var(--mute)}
+.ph .txt .dsk{margin:10px 0 0;font-size:clamp(14px,1vw,17px);color:var(--ink);line-height:1.5}
+@media (max-width:760px){
+  .scene .phones{justify-content:center;gap:10px}
+  .scene .phones .ph{display:block;text-align:center;flex:none}
+  .scene .phones .ph .scr{height:30vh}
+  .ph .txt .cap{justify-content:center;margin-top:8px}
+  .ph .txt .dsk,.ph .txt small{display:none}
+}
+
+/* ---------- galaxy behind everything (the app's own background) ---------- */
+body{background:#060B2E}
+#sky{position:fixed;inset:0;z-index:-1;background:
+  radial-gradient(50% 45% at 80% 20%,rgba(140,90,255,.28),transparent 70%),
+  radial-gradient(45% 40% at 12% 80%,rgba(60,120,255,.25),transparent 70%),
+  linear-gradient(180deg,rgba(6,10,40,.35),rgba(6,8,30,.6)),
+  url(img/galaxy.webp) center 22%/cover no-repeat,#071040}
+#stage{background:transparent}
+/* ---------- hero: a clean, centred product page ---------- */
+.hero{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;text-align:center;padding:92px 6vw 0;overflow:hidden}
+.h-copy{max-width:980px;position:relative;z-index:2}
+.h-pill{display:inline-flex;align-items:center;gap:10px;padding:7px 16px 7px 8px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);font-weight:700;font-size:14px;color:var(--ink);backdrop-filter:blur(8px)}
+.h-pill img{width:26px;height:26px;border-radius:7px}
+.h-title{font:700 clamp(38px,4.6vw,74px)/1.02 "Space Grotesk",sans-serif;letter-spacing:-.03em;margin:20px 0 0}
+.h-title span{background:linear-gradient(90deg,#7FE7FF,#B9A7FF 55%,#FF9BD8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.h-sub{font-size:clamp(17px,1.4vw,21px);line-height:1.55;color:rgba(245,243,255,.8);max-width:680px;margin:18px auto 26px}
+.h-cta{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.h-btn{font:700 17px "Space Grotesk",sans-serif;border-radius:999px;padding:16px 28px;border:0;cursor:pointer;background:#fff;color:#140A2E;box-shadow:0 10px 40px rgba(127,231,255,.25)}
+.h-btn.alt{background:rgba(255,255,255,.06);color:var(--ink);border:1.5px solid rgba(245,243,255,.35);box-shadow:none;backdrop-filter:blur(8px)}
+.h-btn:hover{filter:brightness(.92)}
+.h-trust{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;margin-top:18px;font-size:14px;color:rgba(245,243,255,.7)}
+.h-trust span:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--cyan);margin-right:8px;vertical-align:middle}
+.h-art{position:relative;width:min(1100px,100%);height:clamp(380px,62vh,680px);margin-top:30px;margin-bottom:110px}
+.h-phone{position:absolute;bottom:0;aspect-ratio:662/1356;filter:drop-shadow(0 40px 60px rgba(0,0,0,.55))}
+.h-phone img{width:100%;height:100%;object-fit:contain;display:block;clip-path:inset(.8% round 10.5% / 5.1%)}
+.h-phone.front{left:50%;transform:translateX(-50%);height:100%;z-index:3;filter:drop-shadow(0 40px 70px rgba(0,0,0,.6)) drop-shadow(0 0 40px rgba(127,231,255,.3))}
+.h-phone.side{height:86%;bottom:2%;z-index:2}
+.h-phone.l{left:50%;transform:translateX(-148%) rotate(-7deg)}
+.h-phone.r{left:50%;transform:translateX(48%) rotate(7deg)}
+.h-type{position:absolute;width:clamp(70px,8vw,130px);filter:drop-shadow(0 0 30px rgba(140,120,255,.7));z-index:4}
+.h-type.t1{left:4%;top:12%}.h-type.t2{right:4%;top:4%}.h-type.t3{right:6%;top:60%;width:clamp(56px,6vw,100px)}
+.h-down{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:5;color:rgba(245,243,255,.75);font-size:14px;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(6,10,40,.55);backdrop-filter:blur(8px)}
+.h-down i{width:2px;height:22px;background:linear-gradient(var(--cyan),transparent)}
+/* HUD is a plain nav on the hero */
+#hud{transition:none}
+body:not(.game) #hud{background:rgba(6,10,40,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom-color:rgba(255,255,255,.08)}
+body:not(.game) #hud .gm{visibility:hidden}
+/* intro captions beside the line */
+#cap{position:absolute;left:6vw;top:110px;max-width:min(560px,42vw);z-index:5}
+#cap .k{font-weight:700;font-size:12px;letter-spacing:.16em;color:var(--cyan);margin-bottom:12px}
+#cap h2{font-size:clamp(18px,2.2vw,34px);margin:0}
+#cap p{font-size:clamp(16px,1.3vw,20px);color:var(--mute);margin:16px 0 0}
+#cap{transition:opacity .35s ease,transform .35s ease}
+#cap.fade{opacity:0;transform:translateY(10px)}
+@media (max-width:760px){
+  .hero{padding:96px 6vw 0}
+  .h-art{height:62vh;margin-top:28px;margin-bottom:100px}
+  .h-phone.l{transform:translateX(-112%) rotate(-8deg)}.h-phone.r{transform:translateX(12%) rotate(8deg)}
+  .h-type.t1{left:0;top:2%}.h-type.t2{right:0;top:0}.h-type.t3{display:none}
+  .h-trust{gap:14px}
+  #cap{left:6vw;right:6vw;max-width:none;top:84px}
+}
+
+/* screenshots that already include the phone frame */
+.scr.bz{border:0!important;box-shadow:none!important;background:none!important;border-radius:0!important;overflow:visible!important;aspect-ratio:662/1356!important;filter:drop-shadow(0 30px 50px rgba(0,0,0,.5)) drop-shadow(0 0 24px rgba(127,231,255,.18))}
+.scr.bz img{object-fit:contain!important;clip-path:inset(.8% round 10.5% / 5.1%)}
+.zone[data-name="POWER-UPS"] .stats{grid-template-columns:repeat(4,1fr);gap:10px}
+.zone[data-name="POWER-UPS"] .stats .card{padding:14px}
+.zone[data-name="POWER-UPS"] .stats b{font-size:clamp(20px,1.9vw,32px)}
+.zone[data-name="POWER-UPS"] .stats span{font-size:13px}
+@media (max-width:760px){.zone[data-name="POWER-UPS"] .stats{grid-template-columns:1fr 1fr}}
+
+#hi{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#player{position:absolute;left:0;top:0;z-index:4;pointer-events:none;display:none;will-change:transform;filter:drop-shadow(0 0 14px rgba(140,120,255,.65))}
+#player.flash{filter:brightness(2.2) drop-shadow(0 0 20px #fff)}
+.tc img{width:72%;max-width:150px;display:block;margin:0 auto 14px;filter:drop-shadow(0 0 22px rgba(140,120,255,.6))}
+@media (max-width:760px){
+  .pair.pu{gap:14px;margin-top:4px}
+  .pair.pu .scr{height:25vh}
+  .pair.pu .tilt-l{transform:rotate(-4deg)}.pair.pu .tilt-r{transform:rotate(4deg)}
+  .zone[data-name="POWER-UPS"] .scene.two{gap:12px}
+  .zone[data-name="POWER-UPS"] .lead{margin:10px 0 12px;font-size:15px}
+  .zone[data-name="POWER-UPS"] .stats .card{padding:9px 10px}
+  .zone[data-name="POWER-UPS"] .stats b{font-size:20px}
+  .zone[data-name="POWER-UPS"] .stats span{font-size:12px}
+}
+
+/* ---------- soft headlines and top bar ---------- */
+.px{font-family:"Space Grotesk",sans-serif!important;font-weight:700!important;letter-spacing:-.025em!important;line-height:1.08!important}
+h2.px{font-size:clamp(26px,2.9vw,46px)!important}
+h2.px.xl{font-size:clamp(28px,3.3vw,54px)!important}
+.q.px{font-size:clamp(19px,1.8vw,28px)!important;line-height:1.2!important}
+#cap h2{font-size:clamp(28px,3.2vw,52px)!important}
+.y{background:linear-gradient(90deg,#7FE7FF,#B9A7FF 55%,#FF9BD8);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none!important}
+#hud,body.game #hud{background:rgba(6,10,40,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
+#lv,#xp{font-family:"Space Grotesk",sans-serif!important;font-weight:700;font-size:15px!important;font-variant-numeric:tabular-nums}
+#lv{color:#fff!important}#xp{color:#7FE7FF!important}
+#lvname{color:rgba(245,243,255,.75)!important;font-weight:600;letter-spacing:.02em!important;text-transform:capitalize}
+.hk{letter-spacing:.08em!important;font-size:11px!important;color:rgba(245,243,255,.5)!important}
+#hud .gm{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+#snd{border-radius:999px!important;border:1px solid rgba(255,255,255,.2)!important;background:rgba(255,255,255,.06)!important;padding:7px 12px!important;font-weight:600!important}
+#join{border-radius:999px!important;background:#fff!important;color:#140A2E!important;box-shadow:0 6px 24px rgba(127,231,255,.25)!important;padding:9px 18px!important}
+#snd{white-space:nowrap}
+@media (max-width:760px){#hud{gap:6px!important}#hud .gm{padding:5px 8px}#lv,#xp{font-size:13px!important}#snd{padding:6px 9px!important;font-size:11px!important}#join{padding:8px 13px!important}}
+
+/* ---------- soft cards and buttons ---------- */
+.card,.opt,.tc,.stats .card,.hs{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:20px!important;box-shadow:0 10px 40px rgba(0,0,0,.25)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.opt{border-radius:16px!important;transition:background .2s,border-color .2s,transform .2s}
+.opt:hover{border-color:rgba(127,231,255,.6)!important;background:rgba(127,231,255,.08)!important;transform:translateY(-1px)}
+.opt span{border-radius:50%!important;background:rgba(255,255,255,.12)!important}
+.opt.hit{background:linear-gradient(90deg,rgba(127,231,255,.9),rgba(185,167,255,.9))!important;color:#140A2E!important;border-color:transparent!important}
+.opt.hit span{background:rgba(20,10,46,.15)!important}
+.tc{transition:border-color .3s,background .3s,transform .3s}
+.tc.sel{border-color:rgba(127,231,255,.7)!important;background:rgba(127,231,255,.1)!important;box-shadow:0 0 40px rgba(127,231,255,.25)!important;transform:translateY(-4px)}
+.tc.sel b{color:#7FE7FF!important}
+.btn{border-radius:999px!important;background:#fff!important;color:#140A2E!important;box-shadow:0 10px 30px rgba(127,231,255,.25)!important;transition:filter .2s,transform .2s}
+.btn:hover{filter:brightness(.92)}.btn:active{transform:translateY(1px)!important;box-shadow:0 6px 20px rgba(127,231,255,.2)!important}
+.btn.ghost{background:rgba(255,255,255,.06)!important;color:#F5F3FF!important;border:1.5px solid rgba(245,243,255,.35)!important;box-shadow:none!important}
+.email input{border-radius:999px!important;border:1px solid rgba(255,255,255,.22)!important;background:rgba(255,255,255,.07)!important;padding:14px 20px!important}
+.stats b{background:linear-gradient(90deg,#7FE7FF,#B9A7FF);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+.n{border:0!important;border-radius:50%!important;background:linear-gradient(135deg,#7FE7FF,#B9A7FF)!important;color:#140A2E!important}
+.bar i{border-radius:999px!important;height:6px!important;background:rgba(255,255,255,.14)!important}
+.bar i.on{background:linear-gradient(90deg,#7FE7FF,#B9A7FF)!important}
+.chips span,.badges span{border-radius:999px!important;border:1px solid rgba(255,255,255,.2)!important;background:rgba(255,255,255,.05)}
+.chips span{color:#7FE7FF}
+.hs div{border-bottom:1px solid rgba(255,255,255,.08)!important}
+.hs .you{animation:none!important;color:#7FE7FF!important}
+.label{color:#7FE7FF!important}
+.ph .scr:not(.bz){border:0!important;border-radius:26px!important;box-shadow:0 30px 60px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.12)!important}
+#plus{font-family:"Space Grotesk",sans-serif!important;font-weight:700;font-size:15px!important;color:#7FE7FF!important;text-shadow:0 2px 12px rgba(0,0,0,.6)!important}
+#clear div{font-family:"Space Grotesk",sans-serif!important;font-weight:700;letter-spacing:-.02em}
+
+/* ---------- smooth level entrances ---------- */
+.zone .in{visibility:visible!important;opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0) * 70ms);animation:none!important}
+.zone.on .in{opacity:1;transform:none}
+.zone .build{clip-path:none!important;opacity:0;transform:translateY(26px) scale(.97);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1);animation:none!important}
+.zone.on .build{opacity:1;transform:none}
+.zone .phones .ph:nth-child(2) .build{transition-delay:.15s}.zone .phones .ph:nth-child(3) .build{transition-delay:.3s}
+#player{transition:opacity .4s ease}
+
+/* ---------- footer: store-required links ---------- */
+.site-foot{position:relative;z-index:2;padding:72px max(6vw,calc((100vw - 1320px)/2)) 36px;background:linear-gradient(180deg,rgba(6,8,30,.6),rgba(6,8,30,.92));border-top:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px)}
+.f-top{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:40px}
+.f-logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px}.f-logo img{width:34px;height:34px;border-radius:9px}.f-logo span{color:#7FE7FF}
+.f-brand p{color:rgba(245,243,255,.7);max-width:380px;margin:14px 0 18px}
+.f-stores{display:flex;gap:10px;flex-wrap:wrap}
+.f-store{display:flex;flex-direction:column;padding:9px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);font-weight:700;font-size:15px}
+.f-store small{font-weight:500;font-size:11px;color:rgba(245,243,255,.6)}
+.f-col{display:flex;flex-direction:column;gap:12px}
+.f-col b{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#7FE7FF}
+.f-col a,.f-bottom a,.legal a{color:rgba(245,243,255,.82);text-decoration:none}
+.f-col a:hover,.f-bottom a:hover,.legal a:hover{color:#fff;text-decoration:underline}
+.f-disc{margin:44px 0 0;padding-top:24px;border-top:1px solid rgba(255,255,255,.1);font-size:13px;line-height:1.6;color:rgba(245,243,255,.6);max-width:900px}
+.f-bottom{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:18px;font-size:13px;color:rgba(245,243,255,.6)}
+.legal{margin-top:8px}
+#sup{color:rgba(245,243,255,.85);font-weight:600;font-size:14px;text-decoration:none;padding:7px 12px}
+#sup:hover{color:#fff}
+body.game #sup{display:none}
+@media (max-width:760px){.f-top{grid-template-columns:1fr 1fr;gap:28px}.f-brand{grid-column:1/-1}.site-foot{padding:52px 6vw 30px}#sup{display:none}}
+@media (max-width:360px){#snd{display:none}#hud .brand img{width:22px;height:22px}.hk{display:none}}
+@media (prefers-reduced-motion:reduce){.zone.on .in,.zone.on .build,.hs .you,#hint{animation:none;clip-path:none;visibility:visible}}
+</style></head>
+<body>
+<div id="hud">
+  <div class="brand"><img src="img/icon.webp" alt="">Invest<span>Match</span></div>
+  <div class="gm"><span class="hk">LEVEL</span><span id="lv">0</span> <span id="lvname">the line</span></div>
+  <div class="gm"><span class="hk">XP</span><span id="xp">000000</span></div>
+  <button id="snd" class="gm" aria-pressed="false">Sound off</button>
+  <a id="sup" href="https://www.noroventure.com/investmatch/support" target="_blank" rel="noopener">Support</a>
+  <button id="join">Join</button>
+</div>
+
+<div id="sky" aria-hidden="true"></div>
+<header class="hero">
+  <div class="h-copy">
+    <div class="h-pill"><img src="img/icon.webp" alt="">Coming soon to iPhone and Android</div>
+    <h1 class="h-title">Investing is loud.<br><span>Learning it shouldn't be.</span></h1>
+    <p class="h-sub">InvestMatch is the daily practice app for investing. Find your investor type, swipe real companies, and learn with quick games, all with practice money.</p>
+    <div class="h-cta"><button class="h-btn" data-go="0">Find your investor type</button><button class="h-btn alt" data-go="4">Join the waitlist</button></div>
+    <div class="h-trust"><span>Free to start</span><span>No real money</span><span>Real market data</span></div>
+  </div>
+  <div class="h-art">
+    <img class="h-type t1" src="img/investor-butterfly.webp" alt="">
+    <img class="h-type t2" src="img/investor-cloud.webp" alt="">
+    <img class="h-type t3" src="img/investor-heart.webp" alt="">
+    <div class="h-phone side l"><img src="img/hero-portfolio.webp" alt="A $10,000 practice portfolio"></div>
+    <div class="h-phone side r"><img src="img/hero-know.webp" alt="What you know: progress by idea"></div>
+    <div class="h-phone front"><img src="img/hero-welcome.webp" alt="Welcome to InvestMatch"></div>
+  </div>
+  <a class="h-down" href="#track">See how it works<i></i></a>
+</header>
+
+<div id="track">
+ <div id="stage">
+  <canvas id="bg"></canvas>
+  <canvas id="hi"></canvas>
+  <img id="player" src="img/investor-butterfly.webp" alt="">
+  <div id="world">
+    <div class="zone" data-name="WHO ARE YOU?"><div class="scene two">
+      <div>
+        <div class="label in" style="--i:0">Mini quiz · 3 questions · 30 seconds</div>
+        <div class="bar in" style="--i:1"><i></i><i></i><i></i></div>
+        <div class="q px in" id="q" style="--i:2"></div>
+        <div class="opts in" id="opts" style="--i:3"></div>
+      </div>
+      <div class="select in hide-m" style="--i:2">
+        <div class="tc" data-t="butterfly"><img src="img/investor-butterfly.webp" alt=""><b>Butterfly</b><small>Fast. Instinctive.</small></div>
+        <div class="tc" data-t="cloud"><img src="img/investor-cloud.webp" alt=""><b>Cloud</b><small>Calm. Data-driven.</small></div>
+        <div class="tc" data-t="heart"><img src="img/investor-heart.webp" alt=""><b>Heart</b><small>Patient. Long-term.</small></div>
+      </div>
+    </div></div>
+
+    <div class="zone" data-name="QUIZ SWIPE PLAY"><div class="scene center">
+      <div style="width:100%">
+        <h2 class="px in" style="--i:0">Quiz. Swipe. <span class="y">Play.</span></h2>
+        <div class="phones">
+          <div class="ph"><div class="scr build" style="animation-delay:.1s"><img src="img/result-ios.webp" style="transform:scale(1.09)" alt="Investor type result"></div><div class="txt"><div class="cap"><span class="n in" style="--i:3;margin:0">1</span><b class="in" style="--i:4">Find your type</b></div><small class="in" style="--i:4">Butterfly, Cloud or Heart?</small><p class="in dsk" style="--i:12">15 questions. Your type, your strengths and what to watch for.</p></div></div>
+          <div class="ph"><div class="scr build" style="animation-delay:.35s"><img src="img/2-company-card.webp" alt="Company card"></div><div class="txt"><div class="cap"><span class="n in" style="--i:6;margin:0">2</span><b class="in" style="--i:7">Swipe companies</b></div><small class="in" style="--i:7">Like it or pass. Real data.</small><p class="in dsk" style="--i:13">Real earnings, analyst views and news. Like it or pass.</p></div></div>
+          <div class="ph"><div class="scr build" style="animation-delay:.6s"><img src="img/5-fee-drag.webp" alt="Fee Drag game"></div><div class="txt"><div class="cap"><span class="n in" style="--i:9;margin:0">3</span><b class="in" style="--i:10">Play to learn</b></div><small class="in" style="--i:10">Quick games. Real skills.</small><p class="in dsk" style="--i:14">Short games, each teaching one idea investors use.</p></div></div>
+        </div>
+      </div>
+    </div></div>
+
+    <div class="zone" data-name="POWER-UPS"><div class="scene two">
+      <div>
+        <div class="label in" style="--i:0">Built like a terminal, explained like a teacher</div>
+        <h2 class="px in xl" style="--i:1">Real market data.<br><span class="y">Zero real money.</span></h2>
+        <p class="lead in" style="--i:2">Start with $10,000 in practice money. See what you know, idea by idea, and where to improve next.</p>
+        <div class="stats" id="stats">
+          <div class="card in" style="--i:3"><b data-v="10000" data-p="$">$0</b><span>in practice money</span></div>
+          <div class="card in" style="--i:4"><b data-v="7">0</b><span>games, one idea each</span></div>
+          <div class="card in" style="--i:5"><b data-v="4">0</b><span>public sources, read together</span></div>
+          <div class="card in" style="--i:6"><b data-v="2">0</b><span>platforms, one account</span></div>
+        </div>
+      </div>
+      <div class="pair pu in" style="--i:3">
+        <div class="ph tilt-l"><div class="scr bz"><img src="img/hero-portfolio.webp" alt="A $10,000 practice portfolio"></div></div>
+        <div class="ph tilt-r"><div class="scr bz"><img src="img/hero-know.webp" alt="What you know"></div></div>
+      </div>
+    </div></div>
+
+    <div class="zone" data-name="HIGH SCORES"><div class="scene two">
+      <div>
+        <h2 class="px in xl" style="--i:0">Keep your streak.<br><span class="y">Climb the board.</span></h2>
+        <p class="lead in" style="--i:1">Earn XP. Beat your friends. Five minutes a day.</p>
+        <div class="hs card in" id="hs" style="--i:2"></div>
+      </div>
+      <div class="pair in hide-m" style="--i:3">
+        <div class="ph tilt-l"><div class="scr"><img src="img/challenges-ios.webp" alt="Challenges"></div></div>
+        <div class="ph tilt-r"><div class="scr"><img src="img/home-leaderboard.webp" alt="Leaderboard"></div></div>
+      </div>
+    </div></div>
+
+    <div class="zone" data-name="CONTINUE?"><div class="scene center">
+      <div>
+        <img class="in big-ico sm" style="--i:0" src="img/icon.webp" alt="">
+        <h2 class="px in xl" style="--i:1">Skip the noise.<br><span class="y">Start learning.</span></h2>
+        <p class="lead in" style="--i:2">Enter your email to keep playing on launch day.</p>
+        <form class="email in" style="--i:3" id="form"><input type="email" id="wl-email" required placeholder="you@email.com" aria-label="Email"><input type="text" id="wl-website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><button class="btn" type="submit">Continue</button></form>
+        <div class="badges in" style="--i:4"><span>App Store · coming soon</span><span>Google Play · coming soon</span></div>
+        <div class="tiny in" style="--i:5" id="wl-msg" aria-live="polite">Educational, not financial advice. We only email you about the launch.</div>
+        <div class="tiny legal in" style="--i:6"><a href="https://www.noroventure.com/investmatch/privacy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.noroventure.com/investmatch/terms" target="_blank" rel="noopener">Terms of Use</a> · <a href="https://www.noroventure.com/investmatch/support" target="_blank" rel="noopener">Support</a></div>
+      </div>
+    </div></div>
+  </div>
+  <div id="cap"><div class="k" id="capk"></div><h2 class="px" id="caph"></h2><p id="capp"></p></div>
+  <div id="banner"></div>
+  <div id="plus"></div>
+  <div id="hint">Scroll to walk &rarr;</div>
+  <div id="clear"></div>
+ </div>
+</div>
+
+
+<footer class="site-foot">
+  <div class="f-top">
+    <div class="f-brand">
+      <div class="f-logo"><img src="img/icon.webp" alt="">Invest<span>Match</span></div>
+      <p>The daily practice app for investing. Learn how markets work with practice money and real market data.</p>
+      <div class="f-stores"><span class="f-store">App Store<small>Coming soon</small></span><span class="f-store">Google Play<small>Coming soon</small></span></div>
+    </div>
+    <nav class="f-col"><b>Product</b><a href="#track">How it works</a><a href="#" data-go="0">Find your investor type</a><a href="#" data-go="4">Join the waitlist</a></nav>
+    <nav class="f-col"><b>Help</b><a href="https://www.noroventure.com/investmatch/support" target="_blank" rel="noopener">Support</a><a href="https://www.noroventure.com/investmatch/support" target="_blank" rel="noopener">Contact us</a><a href="https://www.noroventure.com/investmatch/support" target="_blank" rel="noopener">Delete your account and data</a></nav>
+    <nav class="f-col"><b>Legal</b><a href="https://www.noroventure.com/investmatch/privacy" target="_blank" rel="noopener">Privacy Policy</a><a href="https://www.noroventure.com/investmatch/terms" target="_blank" rel="noopener">Terms of Use</a></nav>
+  </div>
+  <p class="f-disc">InvestMatch is an educational app. It uses practice money only: nothing is bought, sold or held in a real account. Nothing in the app or on this site is financial advice or a recommendation to buy or sell any security.</p>
+  <div class="f-bottom"><span>&copy; 2026 Malia Noro Ventures LLC</span><span><a href="https://www.noroventure.com/investmatch/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="https://www.noroventure.com/investmatch/terms" target="_blank" rel="noopener">Terms</a> · <a href="https://www.noroventure.com/investmatch/support" target="_blank" rel="noopener">Support</a></span></div>
+</footer>
+
+<script>
+(() => {
+const Z = 5, INTRO = 2.6, OUTRO = 1, TICK = 1000 / 12;
+const C = { bg:'#0A0420', ink:'#F5F3FF', cyan:'#2FF3FF', yel:'#FFE14D', pink:'#FF3EA5', lime:'#7CFF4F', red:'#FF4D5E', grn:'#34D98C' };
+const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+const $ = id => document.getElementById(id);
+const hi = $('hi'), hx = hi.getContext('2d'), PL = $('player'); let DPR = 1, hiDirty = false;
+const track = $('track'), stage = $('stage'), world = $('world'), cv = $('bg'), x = cv.getContext('2d');
+const zones = [...document.querySelectorAll('.zone')];
+let VW = 0, VH = 0, G = 4, CW = 0, CH = 0, tick = 0, path = [], ground = 0;
+
+// ---------- sprites from the real artwork ----------
+const SPR = {};
+function makeSprite(src, key) { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 16; const k = c.getContext('2d'); k.drawImage(i, 0, 0, 16, 16); SPR[key] = c; const tc = document.querySelector(`.tc[data-t="${key}"] canvas`); if (tc) tc.getContext('2d').drawImage(c, 0, 0); }; i.src = src; }
+makeSprite('img/investor-butterfly.webp', 'butterfly'); makeSprite('img/investor-cloud.webp', 'cloud'); makeSprite('img/investor-heart.webp', 'heart');
+let player = 'butterfly';
+
+// ---------- layout ----------
+function layout() {
+  VW = stage.clientWidth; VH = stage.clientHeight; G = VW < 760 ? 3 : VW < 1100 ? 4 : 5;
+  CW = Math.ceil(VW / G); CH = Math.ceil(VH / G); cv.width = CW; cv.height = CH; x.imageSmoothingEnabled = false;
+  DPR = Math.min(2, window.devicePixelRatio || 1); hi.width = Math.round(VW * DPR); hi.height = Math.round(VH * DPR);
+  track.style.height = ((INTRO + Z + OUTRO) * 100) + 'vh';
+  world.style.width = (Z * VW) + 'px';
+  zones.forEach((z, i) => { z.style.left = (i * VW) + 'px'; z.style.width = VW + 'px'; });
+  // The ground is a right-angle light trail: jumpy in level 1, calm by the end.
+  ground = Math.round(CH * (VW < 760 ? .88 : .86)); stage.style.setProperty('--floor', Math.round(VH - ground * G + 16 * G + 12) + 'px');
+  let s = 7; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  STARS = Array.from({ length: Math.round(CW * CH / 900) }, () => [Math.floor(R() * CW), 8 + Math.floor(R() * (ground - 40))]);
+  path = []; let wx = 0, y = ground; const total = Z * CW;
+  while (wx < total + CW) {
+    const calm = Math.min(1, wx / (total * .55));
+    const run = Math.max(3, Math.round(3 + calm * 26 + R() * 5));
+    path.push([wx, wx + run, y]); wx += run;
+    y = Math.round(Math.max(ground - 18, Math.min(ground + 6, y + (R() - .5) * (26 * (1 - calm) + 2))));
+    if (calm > .9) y += Math.sign(ground - 4 - y);
+  }
+}
+let STARS = [];
+function groundAt(wx) { for (const p of path) if (wx >= p[0] && wx < p[1]) return p[2]; return ground; }
+let gySm = null, PF = .22, lastPF = .22, goal = 0;
+
+// ---------- scroll → world position ----------
+let worldPx = 0, lastWorld = 0, walkDist = 0, facing = 1, moving = 0;
+function scrollPos() { const max = track.offsetHeight - VH; return Math.min(max, Math.max(0, scrollY - track.offsetTop)); }
+
+// ---------- XP, levels, banner ----------
+let xp = 0, xpShown = 0, reached = -1, zoneNow = -1, bannerText = '', bannerAt = -99;
+function addXP(n, ex, ey) {
+  xp += n; beep(660 + n, .05);
+  const p = $('plus'); p.textContent = '+' + n + ' XP'; p.style.left = ex + 'px'; p.style.top = ey + 'px'; p.style.display = 'block'; p.dataset.t = tick;
+}
+// Shrink a level's content to fit the space above the path, so it works from an iPhone SE to an iPad.
+function fit(z) {
+  const sc = z && z.querySelector('.scene'); if (!sc) return;
+  sc.style.transform = ''; sc.style.transformOrigin = 'top center';
+  const avail = sc.clientHeight, need = sc.scrollHeight;
+  if (avail > 0 && need > avail + 2) sc.style.transform = `scale(${Math.max(.6, avail / need)})`;
+}
+function enterZone(i) {
+  zoneNow = i; $('lv').textContent = i + 1; $('lvname').textContent = zones[i].dataset.name.toLowerCase();
+  zones.forEach((z, k) => z.classList.toggle('on', k === i || z.classList.contains('on') && k < i));
+  zones[i].classList.add('on'); fit(zones[i]); setTimeout(() => fit(zones[i]), 900);
+  if (i > reached) { reached = i; addXP(100, VW * .22, VH * .62); bannerText = `<b>Level ${i + 1}</b>${zones[i].dataset.name.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())}`; bannerAt = tick; }
+  if (i === 2) countStats(); if (i === 3) scores();
+}
+
+// ---------- sound (off by default, made in the browser) ----------
+let snd = false, ac = null;
+function beep(f, d) { if (!snd) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = .05; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {} }
+$('snd').onclick = () => { snd = !snd; $('snd').textContent = 'Sound ' + (snd ? 'on' : 'off'); $('snd').setAttribute('aria-pressed', snd); beep(880, .06); };
+
+// ---------- go-to buttons ----------
+function goZone(i) { scrollTo({ top: track.offsetTop + INTRO * VH + i * VH, behavior: reduce ? 'auto' : 'smooth' }); }
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = e => { e.preventDefault(); goZone(+b.dataset.go); });
+$('join').onclick = () => goZone(4);
+
+// ---------- mini quiz: picks your sprite ----------
+const Q = [['A stock jumps 20% overnight. You...', ['Jump in before it\'s gone', 'Find out why it moved', 'Shrug. I\'m here for years']], ['How do you usually decide?', ['Gut feeling', 'The numbers', 'What I believe in']], ['Your money plan in one word?', ['Fast', 'Smart', 'Steady']]];
+const TYPES = ['butterfly', 'cloud', 'heart'], NAMES = ['BUTTERFLY', 'CLOUD', 'HEART'];
+let qi = 0, picks = [];
+function drawQ() {
+  const bars = document.querySelectorAll('.bar i'); bars.forEach((b, k) => b.classList.toggle('on', k < qi));
+  if (qi >= Q.length) {
+    const t = [0, 0, 0]; picks.forEach(p => t[p]++); const best = t.indexOf(Math.max(...t)); player = TYPES[best]; PL.src = `img/investor-${player}.webp`;
+    $('q').innerHTML = `You might be a <span class="y">${NAMES[best]}</span> investor.`;
+    $('opts').innerHTML = `<div class="card">Your sprite just changed. Keep walking to see what you'll play.<div class="row" style="margin-top:12px"><button class="btn" data-go="4">Unlock my full result</button></div></div>`;
+    $('opts').querySelector('[data-go]').onclick = () => goZone(4);
+    flash = tick; return;
+  }
+  $('q').textContent = Q[qi][0]; $('opts').innerHTML = '';
+  Q[qi][1].forEach((t, k) => { const b = document.createElement('button'); b.className = 'opt'; b.innerHTML = `<span>${'ABC'[k]}</span>${t}`; b.onclick = () => {
+    if (b.classList.contains('hit')) return; b.classList.add('hit'); picks.push(k);
+    const r = b.getBoundingClientRect(); addXP(100, r.left + r.width / 2 - 40, r.top - 10);
+    const t = [0, 0, 0]; picks.forEach(p => t[p]++); const lead = t.indexOf(Math.max(...t)); document.querySelectorAll('.tc').forEach((c, n) => c.classList.toggle('sel', n === lead));
+    setTimeout(() => { qi++; drawQ(); }, TICK * 5);
+  }; $('opts').appendChild(b); });
+}
+drawQ();
+let flash = -99;
+
+// ---------- stats roll up like a score counter ----------
+let counted = false;
+function countStats() { if (counted) return; counted = true; const els = [...document.querySelectorAll('#stats b')]; let f = 0;
+  const t = setInterval(() => { f++; els.forEach((e, i) => { const k = Math.max(0, Math.min(8, f - 4 - i * 2)), v = Math.round(+e.dataset.v * k / 8); e.textContent = (e.dataset.p || '') + v.toLocaleString('en-US'); }); if (f > 20) clearInterval(t); }, reduce ? 0 : TICK); }
+
+// ---------- high scores include your real XP ----------
+function scores() {
+  const rows = [['JORDAN', 1240], ['SAM', 930], ['ALEX', 812], ['RIO', 775], ['YOU', xp]].sort((a, b) => b[1] - a[1]);
+  const el = $('hs'); el.innerHTML = ''; rows.forEach((r, i) => setTimeout(() => { const d = document.createElement('div'); if (r[0] === 'YOU') d.className = 'you'; d.innerHTML = `<span>${['1ST', '2ND', '3RD', '4TH', '5TH'][i]}</span><span>${r[0]}</span><span>${r[1].toLocaleString('en-US')}</span>`; el.appendChild(d); }, reduce ? 0 : 250 + i * TICK));
+}
+
+// ---------- Continue: level clear ----------
+function celebrate() {
+  addXP(500, VW / 2 - 40, VH * .3); const c = $('clear'); const N = 8;
+  c.innerHTML = Array.from({ length: N }, () => '<i></i>').join('') + `<div>LEVEL CLEAR<br><small>TOTAL XP ${String(xp).padStart(6, '0')}</small></div>`;
+  const bands = c.querySelectorAll('i'), msg = c.querySelector('div'); msg.style.display = 'none'; c.style.display = 'flex'; let f = 0;
+  const t = setInterval(() => { f++; bands.forEach((b, i) => { const k = f - (N - 1 - i); b.style.background = k === 0 ? C.ink : k > 0 ? 'rgba(10,4,32,.96)' : 'transparent'; }); if (f > N) msg.style.display = ''; if (f > N + 30) { clearInterval(t); c.style.display = 'none'; } }, TICK);
+  beep(523, .08); setTimeout(() => beep(659, .08), 100); setTimeout(() => beep(784, .12), 200);
+};
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const input = $('wl-email'), msg = $('wl-msg'), btn = $('form').querySelector('button'), email = input.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg.textContent = 'Please enter a valid email address.'; input.focus(); return; }
+  btn.disabled = true; btn.textContent = 'Joining...';
+  try {
+    const r = await fetch('https://us-central1-investmatch-backend.cloudfunctions.net/joinWaitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, website: $('wl-website').value, source: 'investmatch-site-' + player }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 400 || r.status === 429) throw new Error(d.error || 'Please check your email address.');
+    if (!r.ok) throw Object.assign(new Error('unavailable'), { fallback: true });
+    msg.textContent = "You're on the list. We'll email you when InvestMatch launches."; input.value = ''; btn.textContent = 'Joined'; celebrate();
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Continue';
+    if (err.fallback || err instanceof TypeError) msg.innerHTML = 'The waitlist is not available right now. <a href="mailto:info@noroventure.com?subject=Add%20me%20to%20the%20InvestMatch%20waitlist" style="color:#7FE7FF">Email us</a> and we will add you.';
+    else msg.textContent = err.message;
+  }
+};
+
+// ---------- 12 fps clock for everything that blinks, types or rolls ----------
+setInterval(() => {
+  tick++;
+  if (xpShown < xp) { xpShown += Math.max(1, Math.ceil((xp - xpShown) / 4)); $('xp').textContent = String(xpShown).padStart(6, '0'); }
+  const p = $('plus'); if (p.style.display === 'block') { const k = tick - (+p.dataset.t); p.style.transform = `translateY(${-k * 4}px)`; if (k > 10) p.style.display = 'none'; }
+  const b = $('banner'), k = tick - bannerAt;
+  if (k >= 0 && k < 40) { if (b.innerHTML !== bannerText) b.innerHTML = bannerText; b.classList.add('show'); } else b.classList.remove('show');
+}, TICK);
+
+// ---------- draw the world each animation frame ----------
+function drawWorld(wx, drop) {
+  x.clearRect(0, 0, CW, CH);
+  stars(wx); floor(wx, 1); trail(wx, 1);
+  // the sprite rides the trail: the original artwork, not a pixel version
+  const px = Math.round(CW * PF), playerWX = wx + px;
+  const gt = groundAt(playerWX); gySm = gySm === null ? gt : gySm + (gt - gySm) * .25; const gy = gySm, walking = tick - moving < 3;
+  const step = walking ? Math.floor(walkDist / (G * 6)) % 2 : 0;
+  const size = 18 * G, bob = walking ? (step ? -G * 1.5 : 0) : Math.sin(performance.now() / 380) * G * .6;
+  PL.style.display = 'block'; PL.style.width = size + 'px';
+  PL.style.transform = `translate(${px * G - size / 2}px, ${(gy - 17) * G - (drop || 0) * G + bob}px) scaleX(${facing})`;
+  PL.classList.toggle('flash', tick - flash < 6 && (tick - flash) % 2 === 0);
+  if (walking) { const S = G * DPR; hx.fillStyle = 'rgba(245,243,255,.45)'; for (const [dx, dy, r] of [[-10, -1, .6], [-13, -2 - step, .45]]) { hx.beginPath(); hx.arc((px + dx * facing) * S, (gy + dy) * S, r * S, 0, 7); hx.fill(); } }
+}
+function stars(wx) { for (let i = 0; i < STARS.length; i++) { const sx = ((STARS[i][0] - Math.floor(wx * .25)) % CW + CW) % CW, sy = STARS[i][1]; x.fillStyle = i % 9 ? 'rgba(245,243,255,.25)' : C.cyan; x.fillRect(sx, sy, 1, 1); } }
+function floor(wx, a) {
+  // soft perspective floor: thin lines that fade with distance
+  if (a <= 0) return; const S = G * DPR, top = (ground + 7) * S, H = hi.height, W = hi.width; hiDirty = true;
+  hx.save(); hx.globalAlpha = a;
+  const band = hx.createLinearGradient(0, top - 20 * DPR, 0, H); band.addColorStop(0, 'rgba(6,8,30,0)'); band.addColorStop(.25, 'rgba(6,8,30,.55)'); band.addColorStop(1, 'rgba(6,8,30,.8)');
+  hx.fillStyle = band; hx.fillRect(0, top - 20 * DPR, W, H - top + 20 * DPR);
+  hx.lineWidth = DPR;
+  for (let k = 0; k < 7; k++) { const y = top + k * k * 3 * S / 2; if (y > H) break; hx.strokeStyle = `rgba(255,62,165,${.35 - k * .04})`; hx.beginPath(); hx.moveTo(0, y); hx.lineTo(W, y); hx.stroke(); }
+  const off = ((wx * S) % (16 * S)), vx = W / 2;
+  for (let gx = -off; gx < W + 16 * S; gx += 16 * S) { const g = hx.createLinearGradient(0, top, 0, H); g.addColorStop(0, 'rgba(255,62,165,.28)'); g.addColorStop(1, 'rgba(255,62,165,0)'); hx.strokeStyle = g; hx.beginPath(); hx.moveTo(gx, top); hx.lineTo(vx + (gx - vx) * 1.6, H); hx.stroke(); }
+  hx.restore();
+}
+function trail(wx, a) {
+  // a smooth glowing line with rounded corners: bright behind the character, faint ahead
+  if (a <= 0) return; const S = G * DPR, px = Math.round(CW * PF) * S; hiDirty = true;
+  const pts = [];
+  for (const [s0, b, y] of path) { if (b < wx - 4 || s0 > wx + CW + 4) continue; pts.push([(s0 - wx) * S, y * S], [(b - wx) * S, y * S]); }
+  if (pts.length < 2) return;
+  const line = () => { hx.beginPath(); hx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length - 1; i++) hx.arcTo(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], Math.min(2.2 * S, Math.abs(pts[i + 1][0] - pts[i][0]) / 2 + Math.abs(pts[i + 1][1] - pts[i][1]) / 2));
+    hx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); };
+  hx.save(); hx.globalAlpha = a; hx.lineJoin = 'round'; hx.lineCap = 'round';
+  line(); hx.strokeStyle = 'rgba(127,231,255,.28)'; hx.lineWidth = 2 * DPR; hx.stroke();                       // the road ahead
+  hx.save(); hx.beginPath(); hx.rect(0, 0, px, hi.height); hx.clip();
+  const g = hx.createLinearGradient(0, 0, px, 0); g.addColorStop(0, '#B9A7FF'); g.addColorStop(1, '#7FE7FF');
+  line(); hx.shadowColor = 'rgba(127,231,255,.9)'; hx.shadowBlur = 18 * DPR; hx.strokeStyle = g; hx.lineWidth = 3.5 * DPR; hx.stroke();
+  hx.shadowBlur = 0; line(); hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.lineWidth = 1.2 * DPR; hx.stroke();
+  hx.restore(); hx.restore();
+}
+
+// ---------- the line arrives: one candle, zoom out in steps, candles become the path ----------
+const ZS = [9, 7, 5.2, 4, 3, 2.4, 1.9, 1.5, 1.2, 1], REVEAL = [1, 2, 3, 5, 8, 13, 21, 34, 60, 9999];
+const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function candles(z, fx, fy, n, keep) {
+  // drawn at full screen resolution so the zoom is smooth, not stepped
+  const S = G * DPR, c0 = path[0], prev0 = ground + 8, cx0 = (c0[0] + c0[1]) / 2, cy0 = (Math.min(prev0, c0[2]) + Math.max(prev0, c0[2])) / 2;
+  hx.globalAlpha = keep; hiDirty = true;
+  for (let k = 0; k < Math.min(Math.ceil(n), path.length); k++) {
+    const [a, b, y] = path[k], prev = k ? path[k - 1][2] : prev0;
+    const X = (a - cx0) * z + fx; if (X > CW + 4) break;
+    const top = Math.min(prev, y), bot = Math.max(prev, y) + (prev === y ? 1 : 0);
+    const wu = 1 + Math.floor(hash(k, 1) * 3), wd = 1 + Math.floor(hash(k, 2) * 3);
+    const fade = Math.min(1, n - k); hx.globalAlpha = keep * Math.max(0, fade);
+    hx.fillStyle = y < prev ? C.grn : y > prev ? C.red : C.cyan;
+    const w = Math.max(.6, (b - a - 1) * z), ww = Math.max(.35, z / 4);
+    hx.fillRect((X + w / 2 - ww / 2) * S, ((top - wu - cy0) * z + fy) * S, ww * S, (bot - top + wu + wd) * z * S);   // wick
+    hx.fillRect(X * S, ((top - cy0) * z + fy) * S, w * S, Math.max(.6, (bot - top) * z) * S);                        // body
+  }
+  hx.globalAlpha = 1;
+  return [cx0, cy0];
+}
+let capKey = '';
+let capTimer = null;
+function caption(key, k, h, p) {
+  // fade the old line out, swap the words, fade the new one in
+  const el = $('cap'); if (key === capKey) return; capKey = key;
+  el.classList.add('fade'); clearTimeout(capTimer);
+  if (!key) return;
+  capTimer = setTimeout(() => { $('capk').textContent = k; $('caph').innerHTML = h; $('capp').innerHTML = p || ''; el.classList.remove('fade'); }, 260);
+}
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const clamp01 = v => Math.max(0, Math.min(1, v));
+function intro(q) {
+  const c0 = path[0], cx0 = (c0[0] + c0[1]) / 2, cy0 = ground + 4, mob = VW < 760, Z0 = 5.5;
+  // the candles sit low and to the right, away from the words
+  const FX = CW * (mob ? .55 : .7), FY = CH * (mob ? .7 : .64);
+  x.clearRect(0, 0, CW, CH); hx.clearRect(0, 0, hi.width, hi.height); stars(0);
+  $('hint').style.display = 'none';
+  if (q < .08) {                                                   // the first candle glides up into view
+    PL.style.display = 'none';
+    candles(Z0, FX, FY + (1 - ease(q / .08)) * CH * .5, 1, .85 * ease(q / .08));
+    caption('a', 'THE LINE STARTS HERE', 'This is one day<br>of a stock.', 'One candle. Green means it closed higher, red means lower.');
+  } else if (q < .52) {                                            // a smooth zoom out while the line grows
+    PL.style.display = 'none';
+    const t = (q - .08) / .44, z = Z0 * Math.pow(1 / Z0, t), f = ease(t);
+    candles(z, FX + (cx0 - FX) * f, FY + (cy0 - FY) * f, t > .92 ? 9999 : 1 + Math.pow(t, 1.7) * 140, .85);
+    if (t < .3) caption('b', 'ZOOM OUT', 'One day tells you<br>almost nothing.', 'Keep scrolling.');
+    else if (t < .62) caption('c', 'ZOOM OUT', 'Up, down, up, down.', 'Every day the price moves. Most of it means very little.');
+    else caption('d', 'THE MARKET', 'Too much noise.<br><span class="y">Too much to learn.</span>', '');
+  } else if (q < .74) {                                            // a long cross-fade: candles melt away, the path and floor rise in
+    PL.style.display = 'none';
+    const d = ease((q - .52) / .22);
+    floor(0, d); candles(1, cx0, cy0, 9999, .85 * (1 - d)); trail(0, d);
+    caption('e', 'INVESTMATCH', 'So we turned the noise<br><span class="y">into a path.</span>', 'One step at a time.');
+  } else {                                                          // your character floats down, then a calm pause on "Ready?"
+    const k = ease(clamp01((q - .74) / .14));
+    drawWorld(0, (1 - k) * 46);
+    PL.style.opacity = k;
+    if (q > .8) caption('f', 'PLAYER 1', 'Ready?', 'Scroll to play. Each level is one step.');
+    $('hint').style.display = q > .88 ? 'block' : 'none';
+  }
+}
+
+function gate(a, o) {
+  // a glowing finish gate at the end of the path; it flares when the character arrives
+  const S = G * DPR, gxp = CW * .93, gy = groundAt(Math.round(worldPx / G) + Math.round(gxp)), cx = gxp * S, cy = (gy - 13) * S, t = performance.now() / 600;
+  hx.save(); hx.globalAlpha = a;
+  const glow = hx.createRadialGradient(cx, cy, 0, cx, cy, 26 * S); glow.addColorStop(0, `rgba(127,231,255,${.25 + o * .35})`); glow.addColorStop(1, 'rgba(127,231,255,0)');
+  hx.fillStyle = glow; hx.beginPath(); hx.arc(cx, cy, 26 * S, 0, 7); hx.fill();
+  hx.lineWidth = 2.5 * DPR; hx.shadowColor = '#7FE7FF'; hx.shadowBlur = (16 + o * 20) * DPR;
+  const g = hx.createLinearGradient(cx, cy - 13 * S, cx, cy + 13 * S); g.addColorStop(0, '#7FE7FF'); g.addColorStop(.5, '#B9A7FF'); g.addColorStop(1, '#FF9BD8');
+  hx.strokeStyle = g; hx.beginPath(); hx.ellipse(cx, cy, (6 + Math.sin(t) * .4) * S, 13 * S, 0, 0, 7); hx.stroke();
+  hx.shadowBlur = 0; hx.fillStyle = 'rgba(245,243,255,.9)';
+  for (let i = 0; i < 6; i++) { const ang = t * 1.4 + i * 1.05; hx.globalAlpha = a * (.4 + .4 * Math.sin(t * 2 + i)); hx.beginPath(); hx.arc(cx + Math.cos(ang) * 8 * S, cy + Math.sin(ang) * 15 * S, .45 * S, 0, 7); hx.fill(); }
+  hx.restore();
+  if (o > .97 && !gate.done) { gate.done = true; addXP(250, gxp * G - 60, (gy - 34) * G); bannerText = '<b>Level clear</b>See you on launch day'; bannerAt = tick; }
+}
+let sm = null;
+function frame() {
+  const target = scrollPos(), introPx = INTRO * VH;
+  sm = sm === null || Math.abs(target - sm) > VH * 3 ? target : sm + (target - sm) * .14;   // follow the scroll with a soft lag
+  if (Math.abs(target - sm) < .5) sm = target;
+  document.body.classList.toggle('game', scrollY > track.offsetTop - VH * .4);
+  if (sm < introPx) {
+    world.style.display = 'none'; PF = lastPF = .22; intro(sm / introPx);
+    if (zoneNow !== -1) { zoneNow = -1; bannerAt = -99; $('banner').classList.remove('show'); $('plus').style.display = 'none'; $('lv').textContent = 0; $('lvname').textContent = 'the line'; zones.forEach(z => z.classList.remove('on')); }
+    lastWorld = 0; return requestAnimationFrame(frame);
+  }
+  world.style.display = ''; caption('', '', ''); hx.clearRect(0, 0, hi.width, hi.height); PL.style.opacity = 1;
+  const sidePx = (Z - 1) * VH, pr = Math.min(1, (sm - introPx) / sidePx), o = clamp01((sm - introPx - sidePx) / (OUTRO * VH));
+  PF = .22 + (.9 - .22) * ease(o); goal = clamp01((pr - .8) / .2);
+  if (Math.abs(PF - lastPF) > .0004) { facing = PF > lastPF ? 1 : -1; walkDist += Math.abs(PF - lastPF) * VW; moving = tick; } lastPF = PF;
+  worldPx = pr * (Z - 1) * VW; world.style.transform = `translate3d(${-worldPx}px,0,0)`;
+  const d = worldPx - lastWorld; lastWorld = worldPx;
+  if (Math.abs(d) > .3) { facing = d > 0 ? 1 : -1; walkDist += Math.abs(d); moving = tick; }
+  const zi = Math.min(Z - 1, Math.floor((worldPx + VW * .5) / VW)); if (zi !== zoneNow) enterZone(zi);
+  $('hint').style.display = worldPx < VW * .3 ? 'block' : 'none';
+  drawWorld(worldPx / G); if (goal > 0) gate(goal, o);
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', () => { layout(); if (zoneNow >= 0) fit(zones[zoneNow]); });
+layout(); if (document.fonts) document.fonts.ready.then(() => {}); requestAnimationFrame(frame);
+})();
+</script>
+</body></html>
